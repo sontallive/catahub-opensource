@@ -1,0 +1,13 @@
+diff --git a/src/options.cpp b/src/options.cpp
+--- a/src/options.cpp
++++ b/src/options.cpp
+@@ -1229,6 +1229,9 @@
+ void options_manager::init()
+ {
+     options.clear();
++    // Rebuild option groups along with their entries on every embedded launch.
++    groups_.clear();
++    adding_to_group_.clear();
+     for( Page &p : pages_ ) {
+         p.items_.clear();
+     }

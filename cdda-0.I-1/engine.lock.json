@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "engineVersion": "0.I-1",
+  "bridgeABI": 1,
+  "configurationSchema": "dda-fonts-v2",
+  "sources": {
+    "Cataclysm-DDA": {
+      "url": "https://github.com/CleverRaven/Cataclysm-DDA.git",
+      "revision": "7b2efa5cea38e4d4d97dd0e63b28b9148623da59"
+    },
+    "SDL": {
+      "url": "https://github.com/libsdl-org/SDL.git",
+      "revision": "8236e01a9f758d15927624925c6043f84d8a261f"
+    },
+    "SDL_image": {
+      "url": "https://github.com/libsdl-org/SDL_image.git",
+      "revision": "4641fd73853a60a448a2f352a865633bec6140e8"
+    },
+    "SDL_ttf": {
+      "url": "https://github.com/libsdl-org/SDL_ttf.git",
+      "revision": "2a891473eaf05ba1707a4b7913e6c4db7de7458a"
+    },
+    "SDL_mixer": {
+      "url": "https://github.com/libsdl-org/SDL_mixer.git",
+      "revision": "171eb2d420d5643e4ee11514a06e04a41a463bbd"
+    }
+  },
+  "patches": [
+    {
+      "file": "0.I-1/0001-host-lifecycle.patch",
+      "sha256": "b1eeec65e7a48d477043f6b480988e5ccf5682e6ffe9249b8ecc32b4d6783452"
+    },
+    {
+      "file": "0.I-1/0002-native-input.patch",
+      "sha256": "9db861925d8a30f946a30a650fa852f877d49205ee7728721845e1bf67aabed7"
+    },
+    {
+      "file": "0.I-1/0003-localization-session.patch",
+      "sha256": "d5080c4e923ae4bfed5a99fc111d8d31228949963d48ae21973a0ae845ad7c68"
+    },
+    {
+      "file": "0.I-1/0004-retina-rendering.patch",
+      "sha256": "a1176f72148614d17bfab9e5ea1278979c24b0c1689a19807abb0d7d890d3135"
+    },
+    {
+      "file": "0.I-1/0005-audio-session.patch",
+      "sha256": "2b402b3e5286fd10b84e075d25e6746437b44631c6adcfb550063fd3b25c508b"
+    },
+    {
+      "file": "0.I-1/0006-readonly-resources.patch",
+      "sha256": "bd13bd169f6cadf030246b938a159a8e55eb5b30c563d80aa0f20792b2b48a36"
+    }
+  ],
+  "profile": "official-0.I-1",
+  "autoPatches": [
+    {
+      "recipe": "native-touch-input-v2",
+      "sha256": "a18e6fd4f8bbf3a54571b7e1aa208dd42bc3d19c54e5ee5fcc12a88039e4c9a6"
+    }
+  ]
+}

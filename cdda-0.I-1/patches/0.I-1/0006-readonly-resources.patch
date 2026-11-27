@@ -1,0 +1,33 @@
+diff --git a/src/json_loader.cpp b/src/json_loader.cpp
+--- a/src/json_loader.cpp
++++ b/src/json_loader.cpp
+@@ -22,12 +22,12 @@
+ #if defined(CATA_IOS)
+     if( !base_cache_instance ) {
+         base_cache_instance = std::make_unique<flexbuffer_cache>(
+-            ( PATH_INFO::base_path() / "cache" ).get_unrelative_path(),
++            ( PATH_INFO::user_dir_path() / "cache/ios-base" ).get_unrelative_path(),
+             PATH_INFO::base_path().get_unrelative_path() );
+     }
+     return *base_cache_instance;
+ #else
+-    static flexbuffer_cache cache{ ( PATH_INFO::base_path() / "cache" ).get_unrelative_path(), PATH_INFO::base_path().get_unrelative_path() };
++    static flexbuffer_cache cache{ ( PATH_INFO::user_dir_path() / "cache/ios-base" ).get_unrelative_path(), PATH_INFO::base_path().get_unrelative_path() };
+     return cache;
+ #endif
+ }
+@@ -58,12 +58,12 @@
+ #if defined(CATA_IOS)
+     if( !data_cache_instance ) {
+         data_cache_instance = std::make_unique<flexbuffer_cache>(
+-            ( PATH_INFO::datadir_path() / "cache" ).get_unrelative_path(),
++            ( PATH_INFO::user_dir_path() / "cache/ios-data" ).get_unrelative_path(),
+             PATH_INFO::datadir_path().get_unrelative_path() );
+     }
+     return *data_cache_instance;
+ #else
+-    static flexbuffer_cache cache{ ( PATH_INFO::datadir_path() / "cache" ).get_unrelative_path(), PATH_INFO::datadir_path().get_unrelative_path() };
++    static flexbuffer_cache cache{ ( PATH_INFO::user_dir_path() / "cache/ios-data" ).get_unrelative_path(), PATH_INFO::datadir_path().get_unrelative_path() };
+     return cache;
+ #endif
+ }

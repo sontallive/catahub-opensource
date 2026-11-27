@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "game": "cbn",
+  "release": "v0.13.0",
+  "engineVersion": "CBN-0.13.0",
+  "profile": "cbn-0.13.0",
+  "bridgeABI": 1,
+  "configurationSchema": "cbn-fonts-v1",
+  "supportsRepeatedLaunch": true,
+  "sources": {
+    "Cataclysm-BN": {
+      "url": "https://github.com/cataclysmbn/Cataclysm-BN.git",
+      "revision": "e7b497637d452928ef1a9a77f175c5fd9c3fa75e"
+    },
+    "SDL": {
+      "url": "https://github.com/libsdl-org/SDL.git",
+      "revision": "d9d5536704d585616d4db3c8ba3c4ff6fc2757e1"
+    },
+    "SDL_ttf": {
+      "url": "https://github.com/libsdl-org/SDL_ttf.git",
+      "revision": "a1ce3670aec736ecbf0936c43f2f0cc53aa61e5b"
+    },
+    "SDL_image": {
+      "url": "https://github.com/libsdl-org/SDL_image.git",
+      "revision": "bec9134a26c7d0f31b36d6083c25296e04cabff5"
+    },
+    "SDL_mixer": {
+      "url": "https://github.com/libsdl-org/SDL_mixer.git",
+      "revision": "cedfeef30e93db35eee6b25759117da63f8e5a4f"
+    }
+  },
+  "patches": [
+    {
+      "file": "0001-ios-embedding.patch",
+      "sha256": "19b8b98231016b8535ab15772ce234c4215c1949ebd6579f38f9240ba37d938f"
+    },
+    {
+      "file": "0002-ios-platform-api.patch",
+      "sha256": "b2a4432f748aaa97b4e0e7ecd5b0787cff66c1e75b003507dd07ae46b874e20c"
+    },
+    {
+      "file": "0003-repeatable-options.patch",
+      "sha256": "4d52f0250ec435abae46f30f18c8e0bc607598a33abf06f0387a42aa235a380e"
+    },
+    {
+      "file": "0004-retina-rendering.patch",
+      "sha256": "bc4fddf86e3dba8f7cf2ffe7e5d8a696ecaee86643c08f67b5fd69970bc50f77"
+    },
+    {
+      "file": "0.13.0/0005-saveable-tutorial-and-error-input.patch",
+      "sha256": "8b01543010c189e8636e007b8833ec4cba4d8d5ae69664d9823cb9ad575fd3cf"
+    },
+    {
+      "file": "0.13.0/0006-framework-shaders.patch",
+      "sha256": "a1952ff2592121e4e263fa5193cf731e5f18ab6f80423aad9c499dd383086c9b"
+    },
+    {
+      "file": "ios-legacy-stdlib.patch",
+      "sha256": "e50c91dfdba7024ae078a8cd7da1815d0db4197491f6a68c0ef0a54ca1a198d1"
+    },
+    {
+      "file": "ios13-thread-latch.patch",
+      "sha256": "94ce09676a61ff9070ea8b340eac7a14ea30c393af1bc9d9d67a83ce790cddfb"
+    }
+  ],
+  "translations": {
+    "url": "https://github.com/cataclysmbn/Cataclysm-BN/releases/download/v0.13.0/cbn-linux-curses-x64-v0.13.0.tar.gz",
+    "sha256": "73c26b9984f63e349823164abc05433746a05ce42f74645f03fa79d52483e10c",
+    "bytes": 137979699,
+    "format": "official-release-mo-tar"
+  },
+  "shaders": {
+    "format": "official-release-msl",
+    "files": {
+      "lm_ambient_compute.msl": "e701b210f7bab78735a28a5fd47ee7ecc5920c36695775321df873541561c895",
+      "lm_clear_seen_compute.msl": "7458d206c76909d4e5d4ce47524367e53eac375190446890240e00eed71a9c93",
+      "lm_clear_seen_view_compute.msl": "de8c74c290d7a9cfc75fc28430aa87999dca1d797b9c8c716da35c9dab3e2c8e",
+      "lm_color_raytrace_compute.msl": "16b0021ff581c2e85b49b2aac7b12c61bdebed4945ca71168615d68817a33de9",
+      "lm_daylight_diffuse_compute.msl": "a9235cb1ea5697757d3dcee219eaea512ccd6e8f9aea46b4364c43881d8e5578",
+      "lm_fill_float_compute.msl": "0d67f4d37d7fbd4e4ae25d347180a6e226cd4a436f4bbc582c9b73bd5a1cb2ac",
+      "lm_fill_uint_compute.msl": "a8bca6fef72d4dc8b431cbb47cba7916ab423107dc78fe2ea19b37df5a0f67df",
+      "lm_max_uint_compute.msl": "fc02fc380826f23aa19c60e1339bb401ea878b2616c792f91bb1320fc822d4c9",
+      "lm_raytrace_compute.msl": "38ae05ae3a39e09db0167ec9e19ca038836126602f110dd068acc295e284ec80",
+      "lm_seen_compute.msl": "9d3f11fa77e26b074184f1e472510c71f7f9ef37b2e38cae79f84aeafa8139d7",
+      "lm_seen_walls_compute.msl": "fe45325d9495d6b940509f41d307561de993844f9dc3e0df455fa9d5f4de3ab2",
+      "lm_shift_float_compute.msl": "0f948e52bcaad030c02c29aa09510a01469080e476894f51c8a8ce53c2838568",
+      "lm_shift_uint_compute.msl": "b018956563292fcbcafe40b1788bc4f70edaee6095c4624c68191430cf6842d0",
+      "lm_sight_pairs_compute.msl": "9132b7616719081dbdefc999a9032e3319e8d9887299e6f6815dbd447a95f0ee",
+      "lm_vehicle_optics_compute.msl": "c43feaf96f9e75bd9c661a9678d44ad1caad788ec5ad30e098a9d36b04aff688",
+      "lm_visibility_compute.msl": "94d7077856fdd546f4e75a631d617f2549d63e6c2885767ab49fc8e6672d1d03",
+      "test_compute.msl": "26d3406bda056a5223e5bc45963be762954a91b05a87ad7c0b8a3552b1186e1f",
+      "transparency_compute.msl": "80459faa9219d701b52cdb5fe201440093ea1a20916214ac42246866c48cc1d8"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+--- a/src/catalua_luna.h
++++ b/src/catalua_luna.h
+@@ -855,7 +855,7 @@
+ inline void doc_params( const Ts &... args )
+ {
+     auto cc = []<typename T>( const T & t ) {
+-        auto com = std::format( "@param {}", t );
++        auto com = std::string( "@param " ).append( t );
+         detail::current_comment.push_back( com );
+     };
+     ( cc( args ), ... );
+--- a/src/dynamic_atlas.cpp
++++ b/src/dynamic_atlas.cpp
+@@ -4,7 +4,7 @@
+ #include "cata_tiles.h"
+ 
+ #include <cassert>
+-#include <format>
++#include <string>
+ #include <ranges>
+ #include <stack>
+ #include <string_view>
+@@ -412,7 +412,7 @@
+     readback_load();
+     int i = 0;
+     for( auto &q : sheets ) {
+-        auto name = std::format( "{}/tile_dump_{}.png", s, i++ );
++        auto name = s + "/tile_dump_" + std::to_string( i++ ) + ".png";
+         // TODO: fix windows saving images with swapped red/blue channels (it seems to want ARGB not ABGR)
+         IMG_SavePNG( q.surface.get(), name.c_str() );
+     }
+--- a/src/catalua_bindings_game_creatures.cpp
++++ b/src/catalua_bindings_game_creatures.cpp
+@@ -1,5 +1,4 @@
+ #include <algorithm>
+-#include <print>
+ 
+ #include "catalua_bindings_game_internal.h"
+ #include "catalua_bindings_utils.h"

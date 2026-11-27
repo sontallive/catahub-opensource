@@ -1,0 +1,323 @@
+diff --git a/src/cata_imgui.cpp b/src/cata_imgui.cpp
+index 2254949..4bf2a54 100644
+--- a/src/cata_imgui.cpp
++++ b/src/cata_imgui.cpp
+@@ -464,6 +464,10 @@ void cataimgui::client::load_fonts( UNUSED const Font_Ptr &gui_font,
+ cataimgui::client::~client()
+ {
+     ImGui_ImplSDL2_Shutdown();
++#if defined(CATA_IOS)
++    ImGui_ImplSDLRenderer2_Shutdown();
++    ImGui::DestroyContext();
++#endif
+ }
+ 
+ #if 0 and not TUI
+diff --git a/src/game.cpp b/src/game.cpp
+index 163f186..7669947 100644
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -623,7 +623,11 @@ extern void ensure_term_size(); // NOLINT
+ void game_ui::init_ui()
+ {
+     // clear the screen
++#if defined(CATA_IOS)
++    bool first_init = true;
++#else
+     static bool first_init = true;
++#endif
+ 
+     if( first_init ) {
+ #if defined(TUI)
+diff --git a/src/json_loader.cpp b/src/json_loader.cpp
+index 1863c50..ba2a037 100644
+--- a/src/json_loader.cpp
++++ b/src/json_loader.cpp
+@@ -1,3 +1,6 @@
++#if defined(CATA_IOS)
++#include "cata_ios_hooks.h"
++#endif
+ #include "json_loader.h"
+ 
+ #include <filesystem>
+@@ -11,34 +14,94 @@
+ 
+ namespace
+ {
++#if defined(CATA_IOS)
++std::unique_ptr<flexbuffer_cache> base_cache_instance;
++#endif
+ flexbuffer_cache &base_cache()
+ {
++#if defined(CATA_IOS)
++    if( !base_cache_instance ) {
++        base_cache_instance = std::make_unique<flexbuffer_cache>(
++            ( PATH_INFO::base_path() / "cache" ).get_unrelative_path(),
++            PATH_INFO::base_path().get_unrelative_path() );
++    }
++    return *base_cache_instance;
++#else
+     static flexbuffer_cache cache{ ( PATH_INFO::base_path() / "cache" ).get_unrelative_path(), PATH_INFO::base_path().get_unrelative_path() };
+     return cache;
++#endif
+ }
+ 
++#if defined(CATA_IOS)
++std::unique_ptr<flexbuffer_cache> config_cache_instance;
++#endif
+ flexbuffer_cache &config_cache()
+ {
++#if defined(CATA_IOS)
++    if( !config_cache_instance ) {
++        config_cache_instance = std::make_unique<flexbuffer_cache>(
++            ( PATH_INFO::config_dir_path() / "cache" ).get_unrelative_path(),
++            PATH_INFO::config_dir_path().get_unrelative_path() );
++    }
++    return *config_cache_instance;
++#else
+     static flexbuffer_cache cache{ ( PATH_INFO::config_dir_path() / "cache" ).get_unrelative_path(), PATH_INFO::config_dir_path().get_unrelative_path() };
+     return cache;
++#endif
+ }
+ 
++#if defined(CATA_IOS)
++std::unique_ptr<flexbuffer_cache> data_cache_instance;
++#endif
+ flexbuffer_cache &data_cache()
+ {
++#if defined(CATA_IOS)
++    if( !data_cache_instance ) {
++        data_cache_instance = std::make_unique<flexbuffer_cache>(
++            ( PATH_INFO::datadir_path() / "cache" ).get_unrelative_path(),
++            PATH_INFO::datadir_path().get_unrelative_path() );
++    }
++    return *data_cache_instance;
++#else
+     static flexbuffer_cache cache{ ( PATH_INFO::datadir_path() / "cache" ).get_unrelative_path(), PATH_INFO::datadir_path().get_unrelative_path() };
+     return cache;
++#endif
+ }
+ 
++#if defined(CATA_IOS)
++std::unique_ptr<flexbuffer_cache> memorial_cache_instance;
++#endif
+ flexbuffer_cache &memorial_cache()
+ {
++#if defined(CATA_IOS)
++    if( !memorial_cache_instance ) {
++        memorial_cache_instance = std::make_unique<flexbuffer_cache>(
++            ( PATH_INFO::memorialdir_path() / "cache" ).get_unrelative_path(),
++            PATH_INFO::memorialdir_path().get_unrelative_path() );
++    }
++    return *memorial_cache_instance;
++#else
+     static flexbuffer_cache cache{ ( PATH_INFO::memorialdir_path() / "cache" ).get_unrelative_path(), PATH_INFO::memorialdir_path().get_unrelative_path() };
+     return cache;
++#endif
+ }
+ 
++#if defined(CATA_IOS)
++std::unique_ptr<flexbuffer_cache> user_cache_instance;
++#endif
+ flexbuffer_cache &user_cache()
+ {
++#if defined(CATA_IOS)
++    if( !user_cache_instance ) {
++        user_cache_instance = std::make_unique<flexbuffer_cache>(
++            ( PATH_INFO::user_dir_path() / "cache" ).get_unrelative_path(),
++            PATH_INFO::user_dir_path().get_unrelative_path() );
++    }
++    return *user_cache_instance;
++#else
+     static flexbuffer_cache cache{ ( PATH_INFO::user_dir_path() / "cache" ).get_unrelative_path(), PATH_INFO::user_dir_path().get_unrelative_path() };
+     return cache;
++#endif
+ }
+ 
+ std::unordered_map<std::string, std::unique_ptr<flexbuffer_cache>> save_caches;
+@@ -114,6 +177,18 @@ std::optional<JsonValue> from_path_at_offset_opt_impl( const cata_path &source_f
+ 
+ } // namespace
+ 
++#if defined(CATA_IOS)
++void cata_ios_clear_json_caches()
++{
++    save_caches.clear();
++    base_cache_instance.reset();
++    config_cache_instance.reset();
++    data_cache_instance.reset();
++    memorial_cache_instance.reset();
++    user_cache_instance.reset();
++}
++#endif
++
+ std::optional<JsonValue> json_loader::from_path_at_offset_opt( const cata_path &source_file,
+         size_t offset ) noexcept( false )
+ {
+diff --git a/src/main.cpp b/src/main.cpp
+index cd7b94e..ee3e519 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,3 +1,6 @@
++#if defined(CATA_IOS)
++#include "cata_ios_hooks.h"
++#endif
+ /* Main Loop for cataclysm
+  * Linux only I guess
+  * But maybe not
+@@ -145,6 +148,9 @@ void exit_handler( int s )
+     const int old_timeout = inp_mngr.get_timeout();
+     inp_mngr.reset_timeout();
+     if( s != 2 || query_yn( _( "Really Quit?  All unsaved changes will be lost." ) ) ) {
++#if defined(CATA_IOS)
++        cata_ios_terminate( 0 );
++#else
+         deinitDebug();
+ 
+         int exit_status = 0;
+@@ -160,6 +166,7 @@ void exit_handler( int s )
+ 
+         imclient.reset();
+         exit( exit_status );
++#endif
+     }
+     inp_mngr.set_timeout( old_timeout );
+     ui_manager::redraw_invalidated();
+@@ -248,12 +255,20 @@ void process_args( const char **argv, int argc, const std::vector<arg_handler> &
+                 argv++;
+                 if( argc < handler.num_args ) {
+                     std::cout << "Missing expected argument to command line parameter " << handler.flag << std::endl;
++#if defined(CATA_IOS)
++                    cata_ios_terminate( 1 );
++#else
+                     std::exit( 1 );
++#endif
+                 }
+                 int args_consumed = handler.handler( argc, argv );
+                 if( args_consumed < 0 ) {
+                     printf( "Failed parsing parameter '%s'\n", *( argv - 1 ) );
++#if defined(CATA_IOS)
++                    cata_ios_terminate( 1 );
++#else
+                     std::exit( 1 );
++#endif
+                 }
+                 argc -= args_consumed;
+                 argv += args_consumed;
+@@ -532,12 +547,20 @@ cli_opts parse_commandline( int argc, const char **argv )
+ 
+     if( std::count( argv, argv + argc, std::string( "--help" ) ) ) {
+         printHelpMessage( first_pass_arguments, second_pass_arguments );
++#if defined(CATA_IOS)
++        cata_ios_terminate( 0 );
++#else
+         std::exit( 0 );
++#endif
+     }
+ 
+     if( std::count( argv, argv + argc, std::string( "--version" ) ) ) {
+         printVersionMessage();
++#if defined(CATA_IOS)
++        cata_ios_terminate( 0 );
++#else
+         std::exit( 0 );
++#endif
+     }
+ 
+     // skip program name
+@@ -621,12 +644,17 @@ int APIENTRY WinMain( _In_ HINSTANCE /* hInstance */, _In_opt_ HINSTANCE /* hPre
+     char **argv = __argv;
+ #elif defined(__ANDROID__)
+ extern "C" int SDL_main( int argc, char **argv ) {
++#elif defined(CATA_IOS)
++int cata_ios_main( int argc, const char *argv[] )
++{
+ #else
+ int main( int argc, const char *argv[] )
+ {
+ #endif
+     ordered_static_globals();
++#if !defined(CATA_IOS)
+     init_crash_handlers();
++#endif
+     reset_floating_point_mode();
+ #if defined(FLATBUFFERS_LOCALE_INDEPENDENT) && (FLATBUFFERS_LOCALE_INDEPENDENT > 0)
+     flatbuffers::ClassicLocale::Get();
+@@ -690,13 +718,21 @@ int main( int argc, const char *argv[] )
+     if( !dir_exist( PATH_INFO::datadir() ) ) {
+         printf( "Fatal: Can't find data directory \"%s\"\nPlease ensure the current working directory is correct or specify data directory with --datadir.  Perhaps you meant to start \"cataclysm-launcher\"?\n",
+                 PATH_INFO::datadir().c_str() );
++#if defined(CATA_IOS)
++        cata_ios_terminate( 1 );
++#else
+         exit( 1 );
++#endif
+     }
+ 
+     if( !assure_dir_exist( PATH_INFO::user_dir() ) ) {
+         printf( "Can't open or create %s. Check permissions.\n",
+                 PATH_INFO::user_dir().c_str() );
++#if defined(CATA_IOS)
++        cata_ios_terminate( 1 );
++#else
+         exit( 1 );
++#endif
+     }
+ 
+ #if defined(EMSCRIPTEN)
+@@ -792,7 +828,11 @@ int main( int argc, const char *argv[] )
+         if( cli.check_mods ) {
+             init_colors();
+             const std::vector<mod_id> mods( cli.opts.begin(), cli.opts.end() );
++#if defined(CATA_IOS)
++            cata_ios_terminate( g->check_mod_data( mods ) && !debug_has_error_been_observed() ? 0 : 1 );
++#else
+             exit( g->check_mod_data( mods ) && !debug_has_error_been_observed() ? 0 : 1 );
++#endif
+         }
+     } catch( const std::exception &err ) {
+         debugmsg( "%s", err.what() );
+@@ -827,7 +867,7 @@ int main( int argc, const char *argv[] )
+     catacurses::curs_set( 0 ); // Invisible cursor here, because MAPBUFFER.load() is crash-prone
+ #endif
+ 
+-#if !defined(_WIN32)
++#if !defined(_WIN32) && !defined(CATA_IOS)
+     struct sigaction sigIntHandler;
+     sigIntHandler.sa_handler = exit_handler;
+     sigemptyset( &sigIntHandler.sa_mask );
+diff --git a/src/main_menu.cpp b/src/main_menu.cpp
+index e749927..3f4fbc0 100644
+--- a/src/main_menu.cpp
++++ b/src/main_menu.cpp
+@@ -1,3 +1,6 @@
++#if defined(CATA_IOS)
++#include "cata_ios_hooks.h"
++#endif
+ #include "main_menu.h"
+ 
+ #include <algorithm>
+@@ -532,7 +535,11 @@ void main_menu::init_strings()
+         g->load_core_data();
+     } catch( const std::exception &err ) {
+         debugmsg( err.what() );
++#if defined(CATA_IOS)
++        cata_ios_terminate( 1 );
++#else
+         std::exit( 1 );
++#endif
+     }
+     vdaytip = SNIPPET.random_from_category( "tip" ).value_or( translation() ).translated();
+ }
+diff --git a/src/options.h b/src/options.h
+index 8e620f9..a26de28 100644
+--- a/src/options.h
++++ b/src/options.h
+@@ -57,6 +57,7 @@ class options_manager
+         std::map<std::string, std::string> post_json_verify; // NOLINT(cata-serialize)
+ 
+         friend options_manager &get_options();
++        friend void cata_ios_reset_options();
+         options_manager();
+ 
+         void addOptionToPage( const std::string &name, const std::string &page );

@@ -1,0 +1,159 @@
+diff --git a/src/cata_tiles.cpp b/src/cata_tiles.cpp
+index 1ce2b03..d9b8eee 100644
+--- a/src/cata_tiles.cpp
++++ b/src/cata_tiles.cpp
+@@ -1,4 +1,7 @@
+ #include "units_temperature.h"
++#if defined(CATA_IOS)
++#include "cbn_ios_hooks.h"
++#endif
+ #if defined(TILES)
+ #    include "action.h"
+ #    include "avatar.h"
+@@ -1970,6 +1973,11 @@ void cata_tiles::set_draw_scale( float scale )
+     tile_width = tileset_ptr->get_tile_width() * tileset_ptr->get_tile_pixelscale() * scale / 16;
+     tile_height = tileset_ptr->get_tile_height() * tileset_ptr->get_tile_pixelscale() * scale / 16;
+ 
++#if defined(CATA_IOS)
++    // Preserve map zoom in logical units on a Retina framebuffer.
++    tile_width = std::lround( tile_width * cbn_ios_pixel_density() );
++    tile_height = std::lround( tile_height * cbn_ios_pixel_density() );
++#endif
+     tile_ratiox = ( static_cast<float>( tile_width ) / static_cast<float>( fontwidth ) );
+     tile_ratioy = ( static_cast<float>( tile_height ) / static_cast<float>( fontheight ) );
+ }
+diff --git a/src/sdltiles.cpp b/src/sdltiles.cpp
+index 3fbb31b..4f9ec5d 100644
+--- a/src/sdltiles.cpp
++++ b/src/sdltiles.cpp
+@@ -188,6 +188,13 @@ static void InitSDL()
+     /* SDL teardown belongs to the iOS host. */
+ }
+ 
++#if defined(CATA_IOS)
++auto cbn_ios_pixel_density() -> float
++{
++    return window ? std::max( 1.0f, SDL_GetWindowPixelDensity( window.get() ) ) : 1.0f;
++}
++#endif
++
+ static bool SetupRenderTarget()
+ {
+     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+@@ -201,6 +208,17 @@ static bool SetupRenderTarget()
+                       "SDL_SetRenderTarget failed" ) ) {
+         return false;
+     }
++#if defined(CATA_IOS)
++    int logical_w = 0;
++    int logical_h = 0;
++    int pixel_w = 0;
++    int pixel_h = 0;
++    SDL_GetWindowSize( window.get(), &logical_w, &logical_h );
++    SDL_GetWindowSizeInPixels( window.get(), &pixel_w, &pixel_h );
++    SDL_Log( "CataZoo CBN Retina: window=%dx%d pixels=%dx%d buffer=%dx%d density=%.2f font=%dx%d",
++             logical_w, logical_h, pixel_w, pixel_h, WindowWidth / scaling_factor,
++             WindowHeight / scaling_factor, cbn_ios_pixel_density(), fontwidth, fontheight );
++#endif
+     ClearScreen();
+ 
+     return true;
+@@ -265,6 +283,12 @@ static void WinCreate()
+     ::window.reset( SDL_CreateWindow( version.c_str(), WindowWidth, WindowHeight, window_flags ) );
+     throwErrorIf( !::window, "SDL_CreateWindow failed" );
+     cbn_ios_window( ::window.get() );
++#if defined(CATA_IOS)
++    // Fonts are configured in logical units; rasterize them at the native density.
++    const float density = cbn_ios_pixel_density();
++    fontwidth = std::lround( fontwidth * density );
++    fontheight = std::lround( fontheight * density );
++#endif
+     SDL_SetWindowPosition( ::window.get(), SDL_WINDOWPOS_CENTERED_DISPLAY( display ),
+                            SDL_WINDOWPOS_CENTERED_DISPLAY( display ) );
+     SDL_StartTextInput( ::window.get() );
+@@ -279,6 +303,14 @@ static void WinCreate()
+         TERMINAL_WIDTH = WindowWidth / fontwidth / scaling_factor;
+         TERMINAL_HEIGHT = WindowHeight / fontheight / scaling_factor;
+     }
++#endif
++#if defined(CATA_IOS)
++    // UIKit window dimensions are points, while the render target uses pixels.
++    SDL_GetWindowSizeInPixels( ::window.get(), &WindowWidth, &WindowHeight );
++    WindowWidth = std::max( WindowWidth, fontwidth * FULL_SCREEN_WIDTH * scaling_factor );
++    WindowHeight = std::max( WindowHeight, fontheight * FULL_SCREEN_HEIGHT * scaling_factor );
++    TERMINAL_WIDTH = WindowWidth / fontwidth / scaling_factor;
++    TERMINAL_HEIGHT = WindowHeight / fontheight / scaling_factor;
+ #endif
+     // Initialize framebuffer caches
+     terminal_framebuffer.resize( TERMINAL_HEIGHT );
+@@ -347,8 +379,10 @@ static void WinCreate()
+                       "Failed to initialize display buffer under software rendering, unable to continue." );
+     }
+ 
++#if !defined(CATA_IOS)
+     SDL_SetWindowMinimumSize( ::window.get(), fontwidth * FULL_SCREEN_WIDTH * scaling_factor,
+                               fontheight * FULL_SCREEN_HEIGHT * scaling_factor );
++#endif
+ 
+ #if defined(__ANDROID__)
+     // TODO: Not too sure why this works to make fullscreen on Android behave. :/
+@@ -2109,6 +2143,14 @@ static int sdl_keysym_to_curses( const SDL_Keycode sym, const SDL_Keymod mod )
+ 
+ bool handle_resize( int w, int h )
+ {
++#if defined(CATA_IOS)
++    // Resize events carry points. Re-query the drawable instead of enlarging a point-sized texture.
++    if( !SDL_GetWindowSizeInPixels( window.get(), &w, &h ) || w <= 0 || h <= 0 ) {
++        return false;
++    }
++    w = std::max( w, fontwidth * FULL_SCREEN_WIDTH * scaling_factor );
++    h = std::max( h, fontheight * FULL_SCREEN_HEIGHT * scaling_factor );
++#endif
+     if( ( w != WindowWidth ) || ( h != WindowHeight ) ) {
+         WindowWidth = w;
+         WindowHeight = h;
+@@ -3265,6 +3307,9 @@ static void CheckMessages()
+                 }
+ #endif
+                 break;
++#if defined(CATA_IOS)
++            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
++#endif
+             case SDL_EVENT_WINDOW_RESIZED:
+                 resize_dims = point( ev.window.data1, ev.window.data2 );
+                 break;
+@@ -3800,6 +3845,19 @@ void catacurses::init_interface()
+     init_term_size_and_scaling_factor();
+ 
+     WinCreate();
++#if defined(CATA_IOS)
++    // Keep the same apparent text size without changing saved font preferences.
++    const float density = cbn_ios_pixel_density();
++    fl.fontwidth = fontwidth;
++    fl.fontheight = fontheight;
++    fl.fontsize = std::lround( fl.fontsize * density );
++    fl.map_fontwidth = std::lround( fl.map_fontwidth * density );
++    fl.map_fontheight = std::lround( fl.map_fontheight * density );
++    fl.map_fontsize = std::lround( fl.map_fontsize * density );
++    fl.overmap_fontwidth = std::lround( fl.overmap_fontwidth * density );
++    fl.overmap_fontheight = std::lround( fl.overmap_fontheight * density );
++    fl.overmap_fontsize = std::lround( fl.overmap_fontsize * density );
++#endif
+ 
+     dbg( DL::Info ) << "Initializing SDL Tiles context";
+     tilecontext = std::make_shared<cata_tiles>( renderer, geometry );
+@@ -4008,6 +4066,14 @@ input_event input_manager::get_input_event()
+     if( last_input.type == input_event_t::mouse ) {
+         float mx, my;
+         SDL_GetMouseState( &mx, &my );
++#if defined(CATA_IOS)
++        int logical_w = 0;
++        int logical_h = 0;
++        SDL_GetWindowSize( window.get(), &logical_w, &logical_h );
++        // Match the full-window buffer presentation, including minimum-terminal fallback.
++        mx *= static_cast<float>( WindowWidth ) / std::max( 1, logical_w ) / scaling_factor;
++        my *= static_cast<float>( WindowHeight ) / std::max( 1, logical_h ) / scaling_factor;
++#endif
+         last_input.mouse_pos.x = static_cast<int>( mx );
+         last_input.mouse_pos.y = static_cast<int>( my );
+     } else if( last_input.type == input_event_t::keyboard ) {

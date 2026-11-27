@@ -1,0 +1,59 @@
+diff --git a/src/sdltiles.cpp b/src/sdltiles.cpp
+--- a/src/sdltiles.cpp
++++ b/src/sdltiles.cpp
+@@ -249,6 +249,13 @@
+                       "SDL_SetRenderTarget failed" ) ) {
+         return false;
+     }
++#if defined(CATA_IOS)
++    // Avoid smoothing the entire terminal if the minimum-size fallback scales it.
++    SDL_SetTextureScaleMode( display_buffer.get(), SDL_ScaleModeNearest );
++    SDL_Log( "CataZoo framebuffer: %dx%d, terminal: %dx%d, scaling: %d",
++             WindowWidth / scaling_factor, WindowHeight / scaling_factor,
++             TERMINAL_WIDTH, TERMINAL_HEIGHT, scaling_factor );
++#endif
+     ClearScreen();
+ 
+     return true;
+@@ -1827,7 +1834,17 @@
+ bool handle_resize( int w, int h )
+ {
+ #if defined(CATA_IOS)
+-    // Scale a complete virtual terminal into the native view on small screens.
++    // SDL resize events use UIKit points. The framebuffer uses Retina pixels.
++    // Query the view, not SDL_GetRendererOutputSize while a texture is bound.
++    int pixel_w = 0;
++    int pixel_h = 0;
++    SDL_GetWindowSizeInPixels( window.get(), &pixel_w, &pixel_h );
++    if( pixel_w <= 0 || pixel_h <= 0 ) {
++        return false;
++    }
++    w = pixel_w;
++    h = pixel_h;
++    // Retain the minimum terminal fallback only for oversized font settings.
+     const double scale = std::max({1.0, double(EVEN_MINIMUM_TERM_WIDTH * fontwidth * scaling_factor) / std::max(1, w),
+                                   double(EVEN_MINIMUM_TERM_HEIGHT * fontheight * scaling_factor) / std::max(1, h)});
+     w = std::ceil(w * scale); h = std::ceil(h * scale);
+diff --git a/src/cata_imgui.cpp b/src/cata_imgui.cpp
+--- a/src/cata_imgui.cpp
++++ b/src/cata_imgui.cpp
+@@ -569,6 +569,19 @@
+ #endif
+     ImGui_ImplSDLRenderer2_NewFrame();
+     ImGui_ImplSDL2_NewFrame();
++#if defined(CATA_IOS)
++    // Menus draw into CDDA's pixel-sized texture, not the UIKit point-sized window.
++    // Match that target and avoid applying Retina scaling a second time.
++    if( SDL_Texture *target = SDL_GetRenderTarget( sdl_renderer.get() ) ) {
++        int width = 0;
++        int height = 0;
++        if( SDL_QueryTexture( target, nullptr, nullptr, &width, &height ) == 0 ) {
++            ImGuiIO &io = ImGui::GetIO();
++            io.DisplaySize = ImVec2( width, height );
++            io.DisplayFramebufferScale = ImVec2( 1.0f, 1.0f );
++        }
++    }
++#endif
+ 
+     ImGui::NewFrame();
+ #if 0 and not TUI

@@ -1,0 +1,84 @@
+diff --git a/src/utils/url.cpp b/src/utils/url.cpp
+--- a/src/utils/url.cpp
++++ b/src/utils/url.cpp
+@@ -1,4 +1,7 @@
+ #include "url.h"
++#if defined(CATA_IOS)
++#include <SDL3/SDL.h>
++#endif
+ 
+ #include "debug.h"
+ 
+@@ -9,6 +12,9 @@
+ #include <string>
+ 
+ auto open_url(const std::string& url) -> void {
++#if defined(CATA_IOS)
++    if( !SDL_OpenURL( url.c_str() ) ) { debugmsg( "Failed to open URL: %s", url ); }
++#else
+     static const auto executable =
+ #if defined(_WIN32)
+         "start \"\"";
+@@ -25,6 +31,7 @@
+     if (exitcode != 0) {
+         debugmsg("Failed to open URL: %s\nAttemped command was: %s", url, command);
+     }
++#endif
+ }
+ 
+ auto encode_url(const std::string& text) -> std::string {
+diff --git a/src/lua/loslib.c b/src/lua/loslib.c
+--- a/src/lua/loslib.c
++++ b/src/lua/loslib.c
+@@ -139,6 +139,10 @@
+ 
+ 
+ static int os_execute (lua_State *L) {
++#if defined(CATA_IOS)
++  if (lua_isnoneornil(L, 1)) { lua_pushboolean(L, 0); return 1; }
++  return luaL_error(L, "process execution is unavailable on iOS");
++#else
+   const char *cmd = luaL_optstring(L, 1, NULL);
+   int stat = system(cmd);
+   if (cmd != NULL)
+@@ -147,6 +151,7 @@
+     lua_pushboolean(L, stat);  /* true if there is a shell */
+     return 1;
+   }
++#endif
+ }
+ 
+ 
+@@ -371,6 +376,9 @@
+ 
+ 
+ static int os_exit (lua_State *L) {
++#if defined(CATA_IOS)
++  return luaL_error(L, "os.exit is unavailable in the embedded iOS engine");
++#else
+   int status;
+   if (lua_isboolean(L, 1))
+     status = (lua_toboolean(L, 1) ? EXIT_SUCCESS : EXIT_FAILURE);
+@@ -380,6 +388,7 @@
+     lua_close(L);
+   if (L) exit(status);  /* 'if' to avoid warnings for unreachable 'return' */
+   return 0;
++#endif
+ }
+ 
+ 
+diff --git a/src/lua/liolib.c b/src/lua/liolib.c
+--- a/src/lua/liolib.c
++++ b/src/lua/liolib.c
+@@ -54,7 +54,10 @@
+ 
+ #if !defined(l_popen)		/* { */
+ 
+-#if defined(LUA_USE_POSIX)	/* { */
++#if defined(CATA_IOS)
++#define l_popen(L,c,m) ((void)c, (void)m, luaL_error(L, "popen is unavailable on iOS"), (FILE*)0)
++#define l_pclose(L,file) ((void)L, (void)file, -1)
++#elif defined(LUA_USE_POSIX)	/* { */
+ 
+ #define l_popen(L,c,m)		(fflush(NULL), popen(c,m))
+ #define l_pclose(L,file)	(pclose(file))

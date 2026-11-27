@@ -1,0 +1,362 @@
+diff --git a/src/bionics_ui.cpp b/src/bionics_ui.cpp
+index 1d90766..53058ee 100644
+--- a/src/bionics_ui.cpp
++++ b/src/bionics_ui.cpp
+@@ -762,7 +762,7 @@ void avatar::power_bionics()
+         scroll_position = clamp( scroll_position, 0, max_scroll_position );
+         cursor = clamp<int>( cursor, 0, current_bionic_list->size() );
+ 
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+         ctxt.get_registered_manual_keys().clear();
+         for( size_t i = 0; i < current_bionic_list->size(); i++ ) {
+             ctxt.register_manual_key( ( *current_bionic_list )[i]->invlet,
+diff --git a/src/debug.cpp b/src/debug.cpp
+index 091ef4b..be39fc7 100644
+--- a/src/debug.cpp
++++ b/src/debug.cpp
+@@ -1,3 +1,7 @@
++#if defined(CATA_IOS)
++#include "cata_ios_hooks.h"
++#endif
++#include "input_context.h"
+ #include "debug.h"
+ 
+ #include <cctype>
+@@ -377,11 +381,14 @@ static void debug_error_prompt(
+         wnoutrefresh( catacurses::stdscr );
+     } );
+ 
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+     input_context ctxt( "DEBUG_MSG", keyboard_mode::keycode );
+     ctxt.register_manual_key( 'C' );
+     ctxt.register_manual_key( 'I' );
+     ctxt.register_manual_key( ' ' );
++#if defined(CATA_IOS)
++    const cata_ios_input_scope ios_context(ctxt);
++#endif
+ #endif
+     for( bool stop = false; !stop; ) {
+         ui_manager::redraw();
+diff --git a/src/input.cpp b/src/input.cpp
+index 1c357ad..63736cd 100644
+--- a/src/input.cpp
++++ b/src/input.cpp
+@@ -1,3 +1,6 @@
++#if defined(CATA_IOS)
++#include "cata_ios_hooks.h"
++#endif
+ #include "input.h"
+ 
+ #include <algorithm>
+@@ -890,8 +893,11 @@ int input_manager::get_previously_pressed_key() const
+ 
+ void input_manager::wait_for_any_key()
+ {
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+     input_context ctxt( "WAIT_FOR_ANY_KEY", keyboard_mode::keycode );
++#if defined(CATA_IOS)
++    const cata_ios_input_scope ios_context(ctxt);
++#endif
+ #endif
+     while( true ) {
+         const input_event evt = inp_mngr.get_input_event();
+diff --git a/src/input_context.cpp b/src/input_context.cpp
+index 778b6f9..441ada1 100644
+--- a/src/input_context.cpp
++++ b/src/input_context.cpp
+@@ -1,3 +1,6 @@
++#if defined(CATA_IOS)
++#include "cata_ios_hooks.h"
++#endif
+ #include "input_context.h"
+ 
+ #include <algorithm>
+@@ -153,7 +156,7 @@ const std::string &input_context::input_to_action( const input_event &inp ) cons
+     return CATA_ERROR;
+ }
+ 
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+ std::list<input_context *> input_context::input_context_stack;
+ 
+ void input_context::register_manual_key( manual_key mk )
+@@ -177,6 +180,19 @@ void input_context::register_manual_key( int key, const std::string text )
+ 
+     registered_manual_keys.push_back( manual_key( key, text ) );
+ }
++void input_context::register_manual_key( const input_event &event, const std::string &text )
++{
++    if( event.sequence.size() != 1 ) {
++        return;
++    }
++    const auto found = std::find_if( registered_manual_keys.begin(), registered_manual_keys.end(),
++                                     [&]( const manual_key & key ) {
++        return key.event == event;
++    } );
++    if( found == registered_manual_keys.end() ) {
++        registered_manual_keys.emplace_back( event, text );
++    }
++}
+ #endif
+ 
+ void input_context::register_action( const std::string &action_descriptor )
+@@ -433,6 +449,9 @@ const std::string &input_context::handle_input()
+ 
+ const std::string &input_context::handle_input( const int timeout )
+ {
++#if defined(CATA_IOS)
++    const cata_ios_input_scope ios_context(*this);
++#endif
+     const int old_timeout = inp_mngr.get_timeout();
+     if( timeout >= 0 ) {
+         inp_mngr.set_timeout( timeout );
+diff --git a/src/input_context.h b/src/input_context.h
+index 7b24dcf..33736f3 100644
+--- a/src/input_context.h
++++ b/src/input_context.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <algorithm>
+ #include <functional>
+ #include <map>
+ #include <optional>
+@@ -8,7 +9,7 @@
+ #include <string_view>
+ #include <vector>
+ 
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+ #include <list>
+ #endif
+ 
+@@ -41,14 +42,14 @@ class input_context
+ {
+         friend class keybindings_ui;
+     public:
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+         // Whatever's on top is our current input context.
+         static std::list<input_context *> input_context_stack;
+ #endif
+ 
+         input_context() : registered_any_input( false ), category( "default" ),
+             coordinate_input_received( false ), handling_coordinate_input( false ) {
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+             input_context_stack.push_back( this );
+             allow_text_entry = false;
+ #endif
+@@ -61,34 +62,45 @@ class input_context
+             : registered_any_input( false ), category( category ),
+               coordinate_input_received( false ), handling_coordinate_input( false ),
+               preferred_keyboard_mode( preferred_keyboard_mode ) {
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+             input_context_stack.push_back( this );
+             allow_text_entry = false;
+ #endif
+             register_action( "toggle_language_to_en" );
+         }
+ 
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
++        // Every copied context needs its own stack entry; assignment keeps the
++        // destination's lifetime/position rather than copying a raw stack pointer.
++        input_context( const input_context &other ) : input_context() {
++            *this = other;
++        }
++
+         virtual ~input_context() {
+             input_context_stack.remove( this );
+         }
+ 
+-        // HACK: hack to allow creating manual keybindings for getch() instances, uilists etc. that don't use an input_context outside of the Android version
++        // Manual screen hotkeys shared by Android and the iOS host.
+         struct manual_key {
+-            manual_key( int _key, const std::string &_text ) : key( _key ), text( _text ) {}
++            manual_key( int _key, const std::string &_text ) : key( _key ), text( _text ),
++                event( _key, input_event_t::keyboard_char ) {}
++            manual_key( const input_event &_event, const std::string &_text ) :
++                key( _event.get_first_input() ), text( _text ), event( _event ) {}
+             int key;
+             std::string text;
++            input_event event;
+             bool operator==( const manual_key &other ) const {
+-                return key == other.key && text == other.text;
++                return event == other.event && text == other.text;
+             }
+         };
+ 
+         // If true, prevent virtual keyboard from dismissing after a key press while this input context is active.
+         // NOTE: This won't auto-bring up the virtual keyboard, for that use sdltiles.cpp is_string_input()
+-        bool allow_text_entry;
++        bool allow_text_entry = false;
+ 
+         void register_manual_key( manual_key mk );
+         void register_manual_key( int key, const std::string text = "" );
++        void register_manual_key( const input_event &event, const std::string &text );
+ 
+         std::string get_action_name_for_manual_key( int key ) {
+             for( const auto &manual_key : registered_manual_keys ) {
+@@ -125,7 +137,9 @@ class input_context
+             next_action = other.next_action;
+             iso_mode = other.iso_mode;
+             action_name_overrides = other.action_name_overrides;
++            edittext = other.edittext;
+             timeout = other.timeout;
++            preferred_keyboard_mode = other.preferred_keyboard_mode;
+             return *this;
+         }
+ 
+@@ -416,7 +430,7 @@ class input_context
+         input_event first_unassigned_hotkey( const hotkey_queue &queue ) const;
+         input_event next_unassigned_hotkey( const hotkey_queue &queue, const input_event &prev ) const;
+     private:
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+         std::vector<manual_key> registered_manual_keys;
+ #endif
+         std::vector<std::string> registered_actions;
+diff --git a/src/mutation_ui.cpp b/src/mutation_ui.cpp
+index c4fc8dd..7dc2c88 100644
+--- a/src/mutation_ui.cpp
++++ b/src/mutation_ui.cpp
+@@ -227,7 +227,7 @@ void avatar::power_mutations()
+     ctxt.register_action( "CONFIRM" );
+     ctxt.register_action( "HELP_KEYBINDINGS" );
+     ctxt.register_action( "QUIT" );
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+     for( const auto &p : passive ) {
+         ctxt.register_manual_key( cached_mutations[p].key, p.obj().name() );
+     }
+diff --git a/src/npctalk.cpp b/src/npctalk.cpp
+index b323951..3fd1c62 100644
+--- a/src/npctalk.cpp
++++ b/src/npctalk.cpp
+@@ -2964,7 +2964,7 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
+     std::vector<talk_data> response_lines;
+     std::vector<input_event> response_hotkeys;
+     const auto generate_response_lines = [&]() {
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+         ctxt.get_registered_manual_keys().clear();
+ #endif
+         const hotkey_queue &queue = hotkey_queue::alphabets();
+@@ -2975,8 +2975,8 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
+             const talk_data &td = response.create_option_line( *this, evt, d_win.is_computer );
+             response_lines.emplace_back( td );
+             response_hotkeys.emplace_back( evt );
+-#if defined(__ANDROID__)
+-            ctxt.register_manual_key( evt.get_first_input(), td.text );
++#if defined(__ANDROID__) || defined(CATA_IOS)
++            ctxt.register_manual_key( evt, td.text );
+ #endif
+             evt = ctxt.next_unassigned_hotkey( queue, evt );
+         }
+diff --git a/src/sdltiles.cpp b/src/sdltiles.cpp
+index 020cf3d..908c116 100644
+--- a/src/sdltiles.cpp
++++ b/src/sdltiles.cpp
+@@ -1,3 +1,6 @@
++#if defined(CATA_IOS)
++#include "cata_ios_hooks.h"
++#endif
+ #include "cursesdef.h" // IWYU pragma: associated
+ #include "sdltiles.h" // IWYU pragma: associated
+ 
+@@ -227,9 +230,11 @@ static void InitSDL()
+     //SDL2 has no functionality for INPUT_DELAY, we would have to query it manually, which is expensive
+     //SDL2 instead uses the OS's Input Delay.
+ 
++#if !defined(CATA_IOS)
+     if( atexit( SDL_Quit ) ) {
+         debugmsg( "atexit failed to register SDL_Quit" );
+     }
++#endif
+ }
+ 
+ static bool SetupRenderTarget()
+@@ -1821,6 +1826,12 @@ static input_event sdl_keysym_to_keycode_evt( const SDL_Keysym &keysym )
+ 
+ bool handle_resize( int w, int h )
+ {
++#if defined(CATA_IOS)
++    // Scale a complete virtual terminal into the native view on small screens.
++    const double scale = std::max({1.0, double(EVEN_MINIMUM_TERM_WIDTH * fontwidth * scaling_factor) / std::max(1, w),
++                                  double(EVEN_MINIMUM_TERM_HEIGHT * fontheight * scaling_factor) / std::max(1, h)});
++    w = std::ceil(w * scale); h = std::ceil(h * scale);
++#endif
+     if( w == WindowWidth && h == WindowHeight ) {
+         return false;
+     }
+@@ -3577,9 +3588,19 @@ static void CheckMessages()
+     if( needupdate ) {
+         try_sdl_update();
+     }
++#if defined(CATA_IOS)
++    if( last_input.type == input_event_t::error && cata_ios_take_input(last_input) ) {
++        cata_ios_forward_input(last_input, window.get());
++        try_sdl_update();
++    }
++#endif
+     if( quit ) {
++#if defined(CATA_IOS)
++        cata_ios_terminate( 0 );
++#else
+         catacurses::endwin();
+         exit( 0 );
++#endif
+     }
+ }
+ 
+@@ -3768,6 +3789,9 @@ void catacurses::init_interface()
+     init_term_size_and_scaling_factor();
+ 
+     WinCreate();
++#if defined(CATA_IOS)
++    cata_ios_window(::window.get());
++#endif
+     using cata::options::mouse;
+     if( mouse.enabled ) {
+         ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+@@ -3889,6 +3913,17 @@ void catacurses::endwin()
+     overmap_font.reset();
+     ui_manager::reset();
+     WinDestroy();
++#if defined(CATA_IOS)
++    catacurses::stdscr = catacurses::window();
++    ts_cache = tileset_cache();
++    last_input = input_event();
++    alt_buffer = 0;
++    alt_down = false;
++    arrow_combo_modifier = 0;
++    needupdate = false;
++    need_invalidate_framebuffers = false;
++    lastupdate = 0;
++#endif
+ }
+ 
+ template<>
+diff --git a/src/uilist.cpp b/src/uilist.cpp
+index 18c2b9c..26e1779 100644
+--- a/src/uilist.cpp
++++ b/src/uilist.cpp
+@@ -950,11 +950,11 @@ shared_ptr_fast<uilist_impl> uilist::query( bool loop, int timeout,
+ 
+     shared_ptr_fast<uilist_impl> ui = create_or_get_ui();
+ 
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+     for( const auto &entry : entries ) {
+         if( entry.enabled && entry.hotkey.has_value()
+             && entry.hotkey.value() != input_event() ) {
+-            ctxt.register_manual_key( entry.hotkey.value().get_first_input(), entry.txt );
++            ctxt.register_manual_key( entry.hotkey.value(), entry.txt );
+         }
+     }
+ #endif

@@ -1,0 +1,22 @@
+--- a/src/path_info.cpp
++++ b/src/path_info.cpp
+@@ -1,4 +1,7 @@
+ #include "path_info.h"
++#if defined(CATA_IOS)
++#include "cbn_ios_hooks.h"
++#endif
+ 
+ #include <clocale>
+ #include <cstdlib>
+@@ -302,7 +305,11 @@
+ }
+ std::string PATH_INFO::shaders()
+ {
++#if defined(CATA_IOS)
++    return cbn_ios_shader_path();
++#else
+     return datadir_value + "shaders/";
++#endif
+ }
+ std::string PATH_INFO::sokoban()
+ {

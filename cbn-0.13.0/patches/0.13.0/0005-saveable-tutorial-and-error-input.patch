@@ -1,0 +1,46 @@
+--- a/src/gamemode_tutorial.cpp
++++ b/src/gamemode_tutorial.cpp
+@@ -19,6 +19,7 @@
+ #include "pldata.h"
+ #include "point.h"
+ #include "profession.h"
++#include "scenario.h"
+ #include "scent_map.h"
+ #include "text_snippets.h"
+ #include "translations.h"
+@@ -107,6 +108,10 @@
+ {
+     // TODO: clean up old tutorial
+     avatar &you = get_avatar();
++#if defined(CATA_IOS)
++    // Tutorials can be saved through the native controls; record a valid scenario.
++    g->scen = scenario::generic();
++#endif
+ 
+     // Start at noon
+     calendar::turn = calendar::turn_zero + 12_hours;
+--- a/src/debug.cpp
++++ b/src/debug.cpp
+@@ -1,3 +1,6 @@
++#if defined(CATA_IOS)
++#include "cbn_ios_hooks.h"
++#endif
+ #include "debug.h"
+ 
+ #include <algorithm>
+@@ -344,11 +347,14 @@
+         wnoutrefresh( catacurses::stdscr );
+     } );
+ 
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(CATA_IOS)
+     input_context ctxt( "DEBUG_MSG" );
+     ctxt.register_manual_key( 'C' );
+     ctxt.register_manual_key( 'I' );
+     ctxt.register_manual_key( ' ' );
++#if defined(CATA_IOS)
++    const auto ios_context = cbn_ios_input_scope{ ctxt };
++#endif
+ #endif
+     for( bool stop = false; !stop && !dont_debugmsg; ) {
+         ui_manager::redraw();

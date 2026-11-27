@@ -1,0 +1,125 @@
+diff --git a/src/options.cpp b/src/options.cpp
+index a671b4a..31ca1cb 100644
+--- a/src/options.cpp
++++ b/src/options.cpp
+@@ -1340,7 +1340,7 @@ std::vector<options_manager::id_and_option> options_manager::get_lang_options()
+         { "", to_translation( "System language" ) },
+     };
+ 
+-    constexpr std::array<std::pair<const char *, const char *>, 26> language_names = {{
++    constexpr std::array<std::pair<const char *, const char *>, 29> language_names = {{
+             // Note: language names are in their own language and are *not* translated at all.
+             // Note: Somewhere in Github PR was better link to msdn.microsoft.com with language names.
+             // http://en.wikipedia.org/wiki/List_of_language_names
+@@ -1352,7 +1352,9 @@ std::vector<options_manager::id_and_option> options_manager::get_lang_options()
+             { "el", R"(Ελληνικά)" },
+             { "es_AR", R"(Español (Argentina))" },
+             { "es_ES", R"(Español (España))" },
++            { "fil_PH", R"(Filipino)" },
+             { "fr", R"(Français)" },
++            { "ga_IE", R"(Gaeilge)" },
+             { "hu", R"(Magyar)" },
+             { "id", R"(Bahasa Indonesia)" },
+             { "is", R"(Íslenska)" },
+@@ -1364,6 +1366,7 @@ std::vector<options_manager::id_and_option> options_manager::get_lang_options()
+             { "pl", R"(Polski)" },
+             { "pt", R"(Português (Portugal))" },
+             { "pt_BR", R"(Português (Brasil))" },
++            { "ro", R"(Română)" },
+             { "ru", R"(Русский)" },
+             { "sr", R"(Српски)" },
+             { "tr", R"(Türkçe)" },
+@@ -4204,3 +4207,9 @@ void options_manager::update_global_locale()
+     DebugLog( D_INFO, DC_ALL ) << "[options] C locale set to " << setlocale( LC_ALL, nullptr );
+     DebugLog( D_INFO, DC_ALL ) << "[options] C++ locale set to " << std::locale().name();
+ }
++
++// Reset all profile-specific options, groups and world pointers between host sessions.
++void cata_ios_reset_options()
++{
++    get_options() = options_manager();
++}
+diff --git a/src/system_locale.cpp b/src/system_locale.cpp
+index 752dcf1..0eecae9 100644
+--- a/src/system_locale.cpp
++++ b/src/system_locale.cpp
+@@ -93,6 +93,7 @@ std::optional<std::string> Language()
+     // Get the user's language list (in order of preference)
+     CFArrayRef langs = CFLocaleCopyPreferredLanguages();
+     if( CFArrayGetCount( langs ) == 0 ) {
++        CFRelease( langs );
+         return std::nullopt;
+     }
+ 
+@@ -106,11 +107,14 @@ std::optional<std::string> Language()
+         std::vector<char> lang_code_raw_slow( length, '\0' );
+         bool success = CFStringGetCString( lang, lang_code_raw_slow.data(), length, kCFStringEncodingUTF8 );
+         if( !success ) {
++            CFRelease( langs );
+             return std::nullopt;
+         }
+         lang_code = lang_code_raw_slow.data();
+     }
+ 
++    CFRelease( langs );
++
+     // Convert to the underscore format expected by gettext
+     std::replace( lang_code.begin(), lang_code.end(), '-', '_' );
+ 
+diff --git a/src/translation_manager.cpp b/src/translation_manager.cpp
+index e17deb8..f40b09e 100644
+--- a/src/translation_manager.cpp
++++ b/src/translation_manager.cpp
+@@ -13,6 +13,11 @@ std::unordered_set<std::string> TranslationManager::GetAvailableLanguages()
+     return impl->GetAvailableLanguages();
+ }
+ 
++void TranslationManager::ResetForSession()
++{
++    *impl = Impl();
++}
++
+ void TranslationManager::SetLanguage( const std::string &language_code )
+ {
+     impl->SetLanguage( language_code );
+diff --git a/src/translation_manager.h b/src/translation_manager.h
+index 848f45b..b603f49 100644
+--- a/src/translation_manager.h
++++ b/src/translation_manager.h
+@@ -21,6 +21,7 @@ class TranslationManager
+         TranslationManager( TranslationManager && ) = delete;
+         static TranslationManager &GetInstance();
+         std::unordered_set<std::string> GetAvailableLanguages();
++        void ResetForSession();
+         void SetLanguage( const std::string &language_code );
+         std::string GetCurrentLanguage() const;
+         void LoadDocuments( const std::vector<std::string> &files );
+diff --git a/src/translations.cpp b/src/translations.cpp
+index 6efab4b..2141fd1 100644
+--- a/src/translations.cpp
++++ b/src/translations.cpp
+@@ -1,3 +1,6 @@
++#if defined(CATA_IOS)
++#include "cata_ios_hooks.h"
++#endif
+ #include <string>
+ 
+ #include "cata_utility.h"
+@@ -106,3 +109,17 @@ void set_language( const std::string &lang )
+ 
+     set_title( string_format( _( "Cataclysm: Dark Days Ahead - %s" ), getVersionString() ) );
+ }
++
++#if defined(CATA_IOS)
++void cata_ios_reset_translations()
++{
++#if defined(LOCALIZE)
++    TranslationManager::GetInstance().ResetForSession();
++    // Cached translations may point into the previous session's MO documents.
++    do {
++        current_language_version++;
++    } while( current_language_version == INVALID_LANGUAGE_VERSION );
++#endif
++}
++
++#endif

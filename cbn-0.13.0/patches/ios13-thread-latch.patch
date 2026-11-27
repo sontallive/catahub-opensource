@@ -1,0 +1,66 @@
+--- a/src/thread_pool.h
++++ b/src/thread_pool.h
+@@ -6,13 +6,44 @@
+ #include <exception>
+ #include <functional>
+ #include <future>
+-#include <latch>
+ #include <memory>
+ #include <mutex>
+ #include <thread>
+ #include <type_traits>
+ #include <utility>
+ #include <vector>
++
++#if defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && \
++    __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 140000
++// libc++ latch waits require iOS 14. Keep the same one-shot wait semantics.
++class cata_thread_latch
++{
++    public:
++        explicit cata_thread_latch( int count ) : remaining_( count ) {}
++
++        void count_down() {
++            std::lock_guard<std::mutex> lock( mutex_ );
++            if( --remaining_ == 0 ) {
++                ready_.notify_one();
++            }
++        }
++
++        void wait() {
++            std::unique_lock<std::mutex> lock( mutex_ );
++            ready_.wait( lock, [this]() {
++                return remaining_ == 0;
++            } );
++        }
++
++    private:
++        int remaining_;
++        std::mutex mutex_;
++        std::condition_variable ready_;
++};
++#else
++#include <latch>
++using cata_thread_latch = std::latch;
++#endif
+ 
+ /**
+  * Persistent thread pool for parallelizing game work.
+@@ -159,7 +190,7 @@
+     }
+ 
+     const int chunks = std::min( n, nw );
+-    std::latch latch( chunks );
++    cata_thread_latch latch( chunks );
+     std::exception_ptr first_ex;
+     std::mutex         ex_mutex;
+ 
+@@ -216,7 +247,7 @@
+         return;
+     }
+ 
+-    std::latch latch( num_chunks );
++    cata_thread_latch latch( num_chunks );
+     std::exception_ptr first_ex;
+     std::mutex         ex_mutex;
+ 
