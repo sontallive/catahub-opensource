@@ -49,6 +49,7 @@ auto active = static_cast<input_context *>(nullptr);
 auto generation = uint64_t{0};
 auto pending = std::deque<input_event>{};
 auto running = false;
+auto poisoned = false;
 auto pending_window = static_cast<SDL_Window *>(nullptr);
 
 auto publish() -> void {
@@ -145,15 +146,15 @@ auto cbn_ios_shader_path() -> std::string {
     return binary.substr(0, slash + 1) + "Shaders/";
 }
 extern "C" auto cz_engine_run(const char *resources, const char *userdata, CZEventCallback handler) -> int32_t {
-    if (running) return -5;
+    if (running || poisoned) return -5;
     if (!resources || !userdata || !handler) return -2;
     auto previous = std::string(4096, '\0');
     if (!getcwd(previous.data(), previous.size()) || chdir(resources) != 0) return -3;
     running = true; callback = handler;
     SDL_SetMainReady();
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeRight LandscapeLeft");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "AVAudioSessionCategoryAmbient");
     auto base = std::string(resources) + "/";
     auto user = std::string(userdata);
     auto program = std::string("CataZoo-CBN");
@@ -168,24 +169,29 @@ extern "C" auto cz_engine_run(const char *resources, const char *userdata, CZEve
     // main/menu/input scopes have unwound before releasing globals and SDL.
     // Drop renderer-owned objects before destroying the renderer or SDL itself.
     active = nullptr; pending_window = nullptr; pending.clear(); ++generation;
-    submap_loader.drain_lazy_loads();
-    MAPBUFFER_REGISTRY.for_each([](const auto &, auto &buffer) { buffer.clear(); });
-    for_each_overmapbuffer([](const auto &, auto &buffer) { buffer.clear(); });
-    DynamicDataLoader::get_instance().unload_data();
-    g.reset();
-    cbn_ios_reset_loader(submap_loader);
-    g_active_dimension_id = decltype(g_active_dimension_id){};
-    get_options().set_world_options(nullptr);
-    world_generator.reset();
-    catacurses::stdscr = catacurses::window{};
-    catacurses::endwin();
-    #if defined(CZ_HAS_GPU)
-    cata_gpu::shutdown();
-    #endif
-    TTF_Quit();
-    SDL_Quit();
-    inp_mngr = input_manager{};
-    deinitDebug();
+    try {
+        submap_loader.drain_lazy_loads();
+        MAPBUFFER_REGISTRY.for_each([](const auto &, auto &buffer) { buffer.clear(); });
+        for_each_overmapbuffer([](const auto &, auto &buffer) { buffer.clear(); });
+        DynamicDataLoader::get_instance().unload_data();
+        g.reset();
+        cbn_ios_reset_loader(submap_loader);
+        g_active_dimension_id = decltype(g_active_dimension_id){};
+        get_options().set_world_options(nullptr);
+        world_generator.reset();
+        catacurses::stdscr = catacurses::window{};
+        catacurses::endwin();
+        #if defined(CZ_HAS_GPU)
+        cata_gpu::shutdown();
+        #endif
+        TTF_Quit();
+        SDL_Quit();
+        inp_mngr = input_manager{};
+        deinitDebug();
+    } catch (...) {
+        poisoned = true; status = -5;
+        handler(3, "CBN engine cleanup failed; reopen the app before retrying.", nullptr);
+    }
     callback = nullptr; running = false;
     chdir(previous.c_str());
     return status;

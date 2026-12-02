@@ -217,7 +217,7 @@ int32_t cz_engine_run(const char *resources, const char *userdata, CZEventCallba
     SDL_SetMainReady();
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
-    SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "playback");
+    SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "AVAudioSessionCategoryAmbient");
     audio_diagnostics = SDL_getenv("CATAZOO_AUDIO_DIAGNOSTICS") != nullptr;
     audio_buffers = 0; audible_buffers = 0;
     const std::string data = std::string(resources) + "/";
